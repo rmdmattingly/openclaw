@@ -1,3 +1,4 @@
+import type { AgentMessage } from "@mariozechner/pi-agent-core";
 import { describe, expect, it } from "vitest";
 import { CHARS_PER_TOKEN_ESTIMATE, estimateContextChars } from "./pruner.js";
 
@@ -24,7 +25,7 @@ describe("pruner exports", () => {
 
     it("estimates character count for user string messages", () => {
       const messages = [{ role: "user" as const, content: "hello world" }];
-      expect(estimateContextChars(messages as any)).toBe(11);
+      expect(estimateContextChars(messages as unknown as AgentMessage[])).toBe(11);
     });
 
     it("estimates character count for multiple messages", () => {
@@ -32,7 +33,7 @@ describe("pruner exports", () => {
         { role: "user" as const, content: "hello" },
         { role: "user" as const, content: "world" },
       ];
-      expect(estimateContextChars(messages as any)).toBe(10);
+      expect(estimateContextChars(messages as unknown as AgentMessage[])).toBe(10);
     });
 
     it("estimates assistant text content blocks", () => {
@@ -42,12 +43,12 @@ describe("pruner exports", () => {
           content: [{ type: "text" as const, text: "response text here" }],
         },
       ];
-      expect(estimateContextChars(messages as any)).toBe(18);
+      expect(estimateContextChars(messages as unknown as AgentMessage[])).toBe(18);
     });
 
     it("token estimate from chars is consistent with CHARS_PER_TOKEN_ESTIMATE", () => {
       const messages = [{ role: "user" as const, content: "x".repeat(4000) }];
-      const chars = estimateContextChars(messages as any);
+      const chars = estimateContextChars(messages as unknown as AgentMessage[]);
       const tokens = Math.round(chars / CHARS_PER_TOKEN_ESTIMATE);
       expect(tokens).toBe(1000);
     });
@@ -66,7 +67,7 @@ describe("pruner exports", () => {
           content: [{ type: "text" as const, text: "result data" }],
         },
       ];
-      const chars = estimateContextChars(messages as any);
+      const chars = estimateContextChars(messages as unknown as AgentMessage[]);
       // "question" = 8, "answer" = 6, "result data" = 11
       expect(chars).toBe(25);
     });

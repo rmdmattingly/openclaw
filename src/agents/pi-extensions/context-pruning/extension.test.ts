@@ -1,9 +1,10 @@
+import type { AgentMessage } from "@mariozechner/pi-agent-core";
 import type { ContextEvent, ExtensionAPI, ExtensionContext } from "@mariozechner/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ContextPruningRuntimeValue } from "./runtime.js";
 import type { EffectiveContextPruningSettings } from "./settings.js";
 import { CHARS_PER_TOKEN_ESTIMATE, estimateContextChars } from "./pruner.js";
-import { setContextPruningRuntime, getContextPruningRuntime } from "./runtime.js";
+import { setContextPruningRuntime } from "./runtime.js";
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -15,6 +16,20 @@ const mockUpdateSessionStoreEntry = vi.fn().mockResolvedValue(null);
 vi.mock("../../../config/sessions.js", () => ({
   updateSessionStoreEntry: (...args: unknown[]) => mockUpdateSessionStoreEntry(...args),
 }));
+
+type UpdateSessionStoreEntryArg = {
+  storePath: string;
+  sessionKey?: string;
+  update: (entry: unknown) => Promise<Record<string, unknown>> | Record<string, unknown>;
+};
+
+function getFirstCallArg<T>(mockFn: { mock: { calls: unknown[][] } }): T {
+  const firstArg = mockFn.mock.calls[0]?.[0];
+  if (firstArg === undefined) {
+    throw new Error("Expected mock to have at least one call");
+  }
+  return firstArg as T;
+}
 
 // Mock pruneContextMessages to control pruning behavior
 const mockPruneContextMessages = vi.fn();
@@ -81,7 +96,9 @@ function buildExtensionAndCapture(): {
   } as unknown as ExtensionAPI;
 
   contextPruningExtension(api);
-  if (!captured) throw new Error("context handler not registered");
+  if (!captured) {
+    throw new Error("context handler not registered");
+  }
   return { handler: captured };
 }
 
@@ -170,7 +187,7 @@ describe("contextPruningExtension", () => {
     expect(result).toEqual({ messages: prunedMessages });
     expect(mockUpdateSessionStoreEntry).toHaveBeenCalledTimes(1);
 
-    const callArgs = mockUpdateSessionStoreEntry.mock.calls[0]![0];
+    const callArgs = getFirstCallArg<UpdateSessionStoreEntryArg>(mockUpdateSessionStoreEntry);
     expect(callArgs.storePath).toBe("/tmp/sessions.json");
     expect(callArgs.sessionKey).toBe("test-session");
     expect(typeof callArgs.update).toBe("function");
@@ -247,7 +264,7 @@ describe("contextPruningExtension", () => {
 
   it("update callback computes correct estimated tokens from pruned messages", async () => {
     const prunedMessages = makePrunedMessages(3);
-    const expectedChars = estimateContextChars(prunedMessages as any);
+    const expectedChars = estimateContextChars(prunedMessages as unknown as AgentMessage[]);
     const expectedTokens = Math.round(expectedChars / CHARS_PER_TOKEN_ESTIMATE);
 
     setContextPruningRuntime(sessionManager, {
@@ -262,7 +279,7 @@ describe("contextPruningExtension", () => {
     const { handler } = buildExtensionAndCapture();
     handler({ messages: makeMessages(10) } as unknown as ContextEvent, ctx);
 
-    const callArgs = mockUpdateSessionStoreEntry.mock.calls[0]![0];
+    const callArgs = getFirstCallArg<UpdateSessionStoreEntryArg>(mockUpdateSessionStoreEntry);
     const patch = await callArgs.update({
       sessionId: "sid",
       updatedAt: 0,
@@ -278,7 +295,7 @@ describe("contextPruningExtension", () => {
 
   it("totalTokens is at least the estimated token count", async () => {
     const prunedMessages = [{ role: "user" as const, content: "x".repeat(40_000) }];
-    const expectedChars = estimateContextChars(prunedMessages as any);
+    const expectedChars = estimateContextChars(prunedMessages as unknown as AgentMessage[]);
     const expectedTokens = Math.round(expectedChars / CHARS_PER_TOKEN_ESTIMATE);
 
     setContextPruningRuntime(sessionManager, {
@@ -293,7 +310,7 @@ describe("contextPruningExtension", () => {
     const { handler } = buildExtensionAndCapture();
     handler({ messages: makeMessages(20) } as unknown as ContextEvent, ctx);
 
-    const callArgs = mockUpdateSessionStoreEntry.mock.calls[0]![0];
+    const callArgs = getFirstCallArg<UpdateSessionStoreEntryArg>(mockUpdateSessionStoreEntry);
     // Entry with very low input/output tokens
     const patch = await callArgs.update({
       sessionId: "sid",

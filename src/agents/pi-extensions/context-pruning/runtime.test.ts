@@ -53,11 +53,11 @@ describe("ContextPruningRuntime", () => {
     setContextPruningRuntime(undefined, { settings: makeSettings(), isToolPrunable: () => true });
     expect(getContextPruningRuntime(undefined)).toBeNull();
 
-    setContextPruningRuntime("string" as any, {
+    setContextPruningRuntime("string" as unknown as object, {
       settings: makeSettings(),
       isToolPrunable: () => true,
     });
-    expect(getContextPruningRuntime("string" as any)).toBeNull();
+    expect(getContextPruningRuntime("string" as unknown as object)).toBeNull();
   });
 
   it("stores sessionKey in runtime value", () => {
